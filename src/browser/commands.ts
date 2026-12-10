@@ -1,12 +1,15 @@
 import type { CopyFormat } from "../table/model";
 
+/** The command behind the CSV keyboard shortcut, as named in `src/manifest.json`. */
+export const COPY_TABLE_CSV_COMMAND = "copy-table-csv";
+
 /**
  * Keyboard shortcuts declared under `commands` in `src/manifest.json`, mapped
  * to the format each one copies. Users can remap them at about:addons →
  * Manage Extension Shortcuts; the command names stay the same.
  */
 const COMMAND_FORMATS: Readonly<Record<string, CopyFormat>> = {
-  "copy-table-csv": "csv"
+  [COPY_TABLE_CSV_COMMAND]: "csv"
 };
 
 /** The shortcut always starts in the tab's top-level document. */

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { COPY_AS_MENU_ITEMS } from "../../src/browser/context-menu";
+import type { ShortcutAdapter, ShortcutState } from "../../src/browser/shortcuts";
 import { COPY_FORMATS } from "../../src/table/model";
 
 const popupPath = resolve(import.meta.dirname, "../../src/popup/index.html");
@@ -23,6 +24,20 @@ function loadPopupStyles(): void {
 
   styles.textContent = readFileSync(popupStylePath, "utf8");
   document.head.append(styles);
+}
+
+/** The loaded style rule whose selector list includes `selector`. */
+function styleRuleFor(selector: string): CSSStyleRule | undefined {
+  return Array.from(document.styleSheets)
+    .flatMap((styleSheet) => Array.from(styleSheet.cssRules))
+    .find(
+      (rule): rule is CSSStyleRule =>
+        rule instanceof CSSStyleRule &&
+        rule.selectorText
+          .split(",")
+          .map((part) => part.trim())
+          .includes(selector)
+    );
 }
 
 function normalizedText(element: Element | null | undefined): string {
@@ -85,7 +100,9 @@ describe("popup readiness surface", () => {
 
     const usageText = normalizedText(document.querySelector("#usage-region"));
 
-    expect(usageText).toContain("semantic <table> elements only");
+    // ARIA tables and grids are copied too (issue #19); cross-origin frames are not.
+    expect(usageText).toContain("HTML tables and ARIA tables or grids");
+    expect(usageText).not.toContain("semantic <table> elements only");
     expect(usageText).toContain("cross-origin frames");
     expect(usageText).toContain("pastes as a formatted table in spreadsheets, documents and email");
   });
@@ -144,14 +161,126 @@ describe("popup readiness surface", () => {
 
     expect(closeRequests).toBe(1);
 
-    const focusVisibleRule = Array.from(document.styleSheets)
-      .flatMap((styleSheet) => Array.from(styleSheet.cssRules))
-      .find(
-        (rule): rule is CSSStyleRule =>
-          "selectorText" in rule && rule.selectorText === "#close-popup:focus-visible"
-      );
+    const focusVisibleRule = styleRuleFor("#close-popup:focus-visible");
 
     expect(focusVisibleRule?.style.getPropertyValue("outline")).toBe("3px solid var(--ct-focus)");
     expect(focusVisibleRule?.style.getPropertyValue("outline-offset")).toBe("2px");
+  });
+
+  describe("keyboard shortcut", () => {
+    type InitializePopup = (
+      document: Document,
+      runtimeMetadata: { getVersion(): string },
+      closePopup: () => void,
+      shortcuts?: ShortcutAdapter
+    ) => Promise<void>;
+
+    async function initialize(shortcuts: ShortcutAdapter): Promise<void> {
+      const { initializePopup } = (await import("../../src/popup/popup")) as {
+        initializePopup: InitializePopup;
+      };
+      await initializePopup(document, { getVersion: () => "1.2.3" }, () => undefined, shortcuts);
+    }
+
+    function adapter(state: ShortcutState, openSettings: (() => Promise<void>) | null = null) {
+      return { getShortcut: async () => state, openSettings };
+    }
+
+    it("shows a neutral shortcut line before the lookup finishes", () => {
+      loadPopupMarkup();
+
+      expect(normalizedText(document.querySelector("#shortcut-usage"))).toBe(
+        "Or use the keyboard shortcut to copy the table you're working in as CSV."
+      );
+      expect(document.querySelector("#shortcut-keys")).toBeNull();
+      expect(document.querySelector<HTMLElement>("#change-shortcut")?.hidden).toBe(true);
+      expect(normalizedText(document.querySelector("#shortcut-settings-path"))).toContain(
+        "about:addons → ⚙ → Manage Extension Shortcuts"
+      );
+    });
+
+    it("shows the currently bound combination in a kbd element", async () => {
+      loadPopupMarkup();
+
+      await initialize(adapter({ status: "set", keys: "Alt+Shift+C" }));
+
+      const keys = document.querySelector("#shortcut-keys");
+      expect(keys?.tagName).toBe("KBD");
+      expect(keys?.textContent).toBe("Alt+Shift+C");
+      expect(normalizedText(document.querySelector("#shortcut-usage"))).toBe(
+        "Or press Alt+Shift+C to copy the table you're working in as CSV."
+      );
+    });
+
+    it("names the macOS Control key instead of Firefox's MacCtrl notation", async () => {
+      loadPopupMarkup();
+
+      await initialize(adapter({ status: "set", keys: "MacCtrl+Shift+C" }));
+
+      expect(document.querySelector("#shortcut-keys")?.textContent).toBe("Control+Shift+C");
+    });
+
+    it("says when no shortcut is set", async () => {
+      loadPopupMarkup();
+
+      await initialize(adapter({ status: "unset" }));
+
+      expect(normalizedText(document.querySelector("#shortcut-usage"))).toBe(
+        "No keyboard shortcut is set for copying as CSV. Set one to copy without opening a menu."
+      );
+    });
+
+    it("keeps the neutral line, version and Close button when the lookup fails", async () => {
+      loadPopupMarkup();
+
+      await initialize(adapter({ status: "unknown" }));
+
+      expect(normalizedText(document.querySelector("#shortcut-usage"))).toBe(
+        "Or use the keyboard shortcut to copy the table you're working in as CSV."
+      );
+      expect(document.querySelector("#extension-version")?.textContent).toBe("1.2.3");
+      expect(document.querySelector("#close-popup")).not.toBeNull();
+    });
+
+    it("offers a keyboard-reachable Change shortcut button that opens the settings", async () => {
+      loadPopupMarkup();
+      loadPopupStyles();
+      let opened = 0;
+
+      await initialize(
+        adapter({ status: "set", keys: "Alt+Shift+C" }, async () => {
+          opened += 1;
+        })
+      );
+
+      const button = document.querySelector<HTMLButtonElement>("#change-shortcut");
+      expect(button?.hidden).toBe(false);
+      expect(button?.type).toBe("button");
+      expect(document.querySelector<HTMLElement>("#shortcut-settings-path")?.hidden).toBe(true);
+
+      button?.focus();
+      expect(document.activeElement).toBe(button);
+      expect(
+        styleRuleFor("#change-shortcut:focus-visible")?.style.getPropertyValue("outline")
+      ).toBe("3px solid var(--ct-focus)");
+      button?.click();
+      expect(opened).toBe(1);
+    });
+
+    it("falls back to the written settings path when opening them fails", async () => {
+      loadPopupMarkup();
+
+      await initialize(
+        adapter({ status: "set", keys: "Alt+Shift+C" }, async () =>
+          Promise.reject(new Error("not allowed"))
+        )
+      );
+
+      document.querySelector<HTMLButtonElement>("#change-shortcut")?.click();
+      await new Promise((settle) => setTimeout(settle, 0));
+
+      expect(document.querySelector<HTMLElement>("#change-shortcut")?.hidden).toBe(true);
+      expect(document.querySelector<HTMLElement>("#shortcut-settings-path")?.hidden).toBe(false);
+    });
   });
 });
