@@ -115,7 +115,9 @@ the menu: Firefox grants `activeTab` for the current tab when you press it.
 Firefox reserves Ctrl+Shift+Y and many other combinations for itself, so the
 default avoids them. To change or remove the shortcut, open `about:addons`,
 click the gear (⚙) menu, choose **Manage Extension Shortcuts**, and edit
-**Copy the table at the selection or focus as CSV** under Copy Table.
+**Copy the table at the selection or focus as CSV** under Copy Table. The
+toolbar popup shows the combination currently bound (or says none is set) and
+has a **Change shortcut** button that opens the same page.
 
 The [end-to-end tests](#end-to-end-tests) cover this flow in real Firefox on
 every pull request: every format on every reviewed fixture, nested tables,

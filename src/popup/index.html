@@ -46,9 +46,17 @@
             <span class="format-note">an array of objects keyed by the header row</span>
           </li>
         </ul>
+        <p id="shortcut-usage">
+          Or use the keyboard shortcut to copy the table you&#39;re working in as CSV.
+        </p>
+        <p id="shortcut-settings" class="usage-note">
+          <button id="change-shortcut" type="button" hidden>Change shortcut</button>
+          <span id="shortcut-settings-path"
+            >Change it at about:addons → ⚙ → Manage Extension Shortcuts.</span
+          >
+        </p>
         <p id="usage-limits" class="usage-note">
-          Works on semantic <code>&lt;table&gt;</code> elements only, not on tables inside
-          cross-origin frames.
+          Works on HTML tables and ARIA tables or grids, not on tables inside cross-origin frames.
         </p>
       </section>
       <p class="version">Version <span id="extension-version">Loading version</span></p>

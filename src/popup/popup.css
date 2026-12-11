@@ -97,7 +97,8 @@ section {
   background: currentColor;
 }
 
-#usage-steps {
+#usage-steps,
+#shortcut-usage {
   font-size: 0.8125rem;
   line-height: 1.5;
   text-wrap: pretty;
@@ -141,6 +142,17 @@ code {
   font-size: 0.9em;
 }
 
+kbd {
+  border: 1px solid var(--ct-rule);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--ct-surface);
+  padding: 0 0.3125rem;
+  font-family: var(--ct-mono);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
 .version {
   border-top: 1px solid var(--ct-rule);
   padding-top: 0.875rem;
@@ -149,7 +161,8 @@ code {
   font-size: 0.6875rem;
 }
 
-#close-popup {
+#close-popup,
+#change-shortcut {
   justify-self: start;
   border: 1px solid var(--ct-ink);
   border-radius: 2px;
@@ -161,12 +174,19 @@ code {
   font-weight: 500;
 }
 
-#close-popup:hover {
+#close-popup:hover,
+#change-shortcut:hover {
   border-color: var(--ct-accent);
   color: var(--ct-accent);
 }
 
-#close-popup:focus-visible {
+#close-popup:focus-visible,
+#change-shortcut:focus-visible {
   outline: 3px solid var(--ct-focus);
   outline-offset: 2px;
+}
+
+#change-shortcut {
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
 }
