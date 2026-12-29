@@ -19,7 +19,10 @@ updates:
 
   # Actions used in .github/workflows.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      # A test checks that Squad's template of the heartbeat workflow equals the live one.
+      - "/.squad/templates/workflows"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3
