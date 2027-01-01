@@ -34,7 +34,7 @@
     "@bradygaster/squad-sdk": "^0.12.0",
     "@eslint/js": "^10.0.1",
     "@types/firefox-webext-browser": "^120.0.4",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.5",
     "@types/selenium-webdriver": "4.35.7",
     "@vitest/coverage-v8": "^4.1.10",
     "esbuild": "0.28.2",
