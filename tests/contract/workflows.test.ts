@@ -27,6 +27,18 @@ function loadWorkflow(name: string): Workflow {
   return parse(readFileSync(resolve(projectRoot, ".github/workflows", name), "utf8")) as Workflow;
 }
 
+// Every action must be pinned to a full commit id. The id itself is not checked here, so that
+// Dependabot can update it without an edit to this test.
+function pinnedActions(steps: WorkflowStep[]): string[] {
+  return steps.flatMap(({ uses }) => {
+    if (!uses) {
+      return [];
+    }
+    expect(uses).toMatch(/^[^@\s]+@[0-9a-f]{40}$/);
+    return [uses.slice(0, uses.indexOf("@"))];
+  });
+}
+
 describe("verification workflow contract", () => {
   it("verifies pull requests and main while retaining an unsigned artifact", () => {
     const workflow = loadWorkflow("build.yml");
@@ -46,11 +58,11 @@ describe("verification workflow contract", () => {
       "cancel-in-progress": true
     });
     expect(job["runs-on"]).toBe("ubuntu-latest");
-    expect(job.steps.map((step) => step.uses).filter(Boolean)).toEqual([
-      "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-      "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
-      "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
-      "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+    expect(pinnedActions(job.steps)).toEqual([
+      "actions/checkout",
+      "actions/setup-node",
+      "oven-sh/setup-bun",
+      "actions/upload-artifact"
     ]);
     const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
     const setupNode = job.steps.find((step) => step.uses?.startsWith("actions/setup-node@"));
@@ -85,11 +97,11 @@ describe("verification workflow contract", () => {
     }
 
     expect(job["runs-on"]).toBe("ubuntu-latest");
-    expect(job.steps.map((step) => step.uses).filter(Boolean)).toEqual([
-      "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-      "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
-      "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
-      "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+    expect(pinnedActions(job.steps)).toEqual([
+      "actions/checkout",
+      "actions/setup-node",
+      "oven-sh/setup-bun",
+      "actions/upload-artifact"
     ]);
     const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
     expect(checkout?.with).toEqual({ "persist-credentials": false });
@@ -132,11 +144,11 @@ describe("Firefox publishing workflow contract", () => {
       if: "github.event.created == true && github.event.deleted == false && github.event.forced == false",
       "runs-on": "ubuntu-latest"
     });
-    expect(publish.steps.map((step) => step.uses).filter(Boolean)).toEqual([
-      "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-      "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
-      "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
-      "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+    expect(pinnedActions(publish.steps)).toEqual([
+      "actions/checkout",
+      "actions/setup-node",
+      "oven-sh/setup-bun",
+      "actions/upload-artifact"
     ]);
 
     const checkout = publish.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
@@ -234,9 +246,7 @@ describe("Firefox publishing workflow contract", () => {
     expect(evidence?.run).toMatch(/GITHUB_STEP_SUMMARY/);
 
     const retention = publish.steps.find((step) => step.name === "Retain release evidence");
-    expect(retention?.uses).toBe(
-      "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
-    );
+    expect(retention?.uses).toMatch(/^actions\/upload-artifact@[0-9a-f]{40}$/);
     expect(retention?.if).toBe("always()");
     expect(retention?.with).toEqual({
       name: "firefox-release-${{ github.ref_name }}",
